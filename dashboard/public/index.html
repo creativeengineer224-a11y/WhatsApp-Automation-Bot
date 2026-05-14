@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بوت الطلاب - داشبورد</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh;
+    color: #fff;
+    padding: 20px;
+  }
+  .header {
+    text-align: center;
+    padding: 30px 0 20px;
+  }
+  .header h1 { font-size: 2.5rem; margin-bottom: 8px; }
+  .header p { color: #aaa; font-size: 1rem; }
+  .status-badge {
+    display: inline-block;
+    padding: 6px 20px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+  .status-ready { background: #00b894; }
+  .status-waiting { background: #fdcb6e; color: #333; }
+  .status-starting { background: #636e72; }
+  .status-disconnected { background: #d63031; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+    max-width: 1000px;
+    margin: 30px auto;
+  }
+  .card {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    transition: transform 0.2s;
+  }
+  .card:hover { transform: translateY(-3px); }
+  .card .icon { font-size: 2.5rem; margin-bottom: 10px; }
+  .card .value { font-size: 2rem; font-weight: bold; color: #74b9ff; }
+  .card .label { color: #b2bec3; font-size: 0.9rem; margin-top: 4px; }
+
+  .commands {
+    max-width: 1000px;
+    margin: 0 auto 30px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 24px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .commands h2 { margin-bottom: 16px; font-size: 1.3rem; }
+  .cmd-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .cmd {
+    background: rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 14px;
+    border-right: 3px solid #74b9ff;
+  }
+  .cmd code { color: #55efc4; font-size: 1rem; display: block; margin-bottom: 6px; }
+  .cmd p { color: #b2bec3; font-size: 0.82rem; }
+
+  .phone-info {
+    max-width: 1000px;
+    margin: 0 auto 20px;
+    text-align: center;
+    color: #b2bec3;
+    font-size: 0.9rem;
+  }
+  .dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin-left: 6px;
+    animation: pulse 1.5s infinite;
+  }
+  .dot-green { background: #00b894; }
+  .dot-yellow { background: #fdcb6e; }
+  .dot-red { background: #d63031; }
+  .dot-gray { background: #636e72; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .qr-box {
+    max-width: 320px;
+    margin: 20px auto;
+    background: white;
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+  }
+  .qr-box p { color: #333; font-size: 0.9rem; margin-top: 10px; }
+  #qrCanvas { display: block; margin: 0 auto; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<div class="header">
+  <h1>🤖 بوت الطلاب الذكي</h1>
+  <p>لوحة تحكم مباشرة</p>
+  <div id="statusBadge" class="status-badge status-starting">⏳ جاري التشغيل...</div>
+</div>
+
+<div class="phone-info" id="phoneInfo"></div>
+
+<div id="qrSection" style="display:none">
+  <div class="qr-box">
+    <p style="color:#333; font-weight:bold; font-size:1rem; margin-bottom:12px;">📱 امسح الكود بواتساب</p>
+    <div id="qrImage"></div>
+    <p>واتساب ← ثلاث نقاط ← الأجهزة المرتبطة ← ربط جهاز</p>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="icon">💬</div>
+    <div class="value" id="totalMessages">0</div>
+    <div class="label">إجمالي الرسائل</div>
+  </div>
+  <div class="card">
+    <div class="icon">👥</div>
+    <div class="value" id="totalUsers">0</div>
+    <div class="label">المستخدمون</div>
+  </div>
+  <div class="card">
+    <div class="icon">💬</div>
+    <div class="value" id="activeChats">0</div>
+    <div class="label">محادثات نشطة</div>
+  </div>
+  <div class="card">
+    <div class="icon">⏱️</div>
+    <div class="value" id="uptime">0</div>
+    <div class="label">دقائق تشغيل</div>
+  </div>
+</div>
+
+<div class="commands">
+  <h2>📚 الأوامر المتاحة</h2>
+  <div class="cmd-grid">
+    <div class="cmd">
+      <code>/code [وصف]</code>
+      <p>توليد كود برمجي بأي لغة مع شرح</p>
+    </div>
+    <div class="cmd">
+      <code>/mcq [موضوع] [عدد]</code>
+      <p>أسئلة اختيار متعدد للامتحانات</p>
+    </div>
+    <div class="cmd">
+      <code>/tf [موضوع] [عدد]</code>
+      <p>أسئلة صح وخطأ مع التوضيح</p>
+    </div>
+    <div class="cmd">
+      <code>/report [موضوع]</code>
+      <p>تقرير أكاديمي احترافي شامل</p>
+    </div>
+    <div class="cmd">
+      <code>📄 إرسال ملف</code>
+      <p>تلخيص PDF و Word تلقائياً</p>
+    </div>
+    <div class="cmd">
+      <code>💬 محادثة عادية</code>
+      <p>ذكاء اصطناعي مع ذاكرة المحادثة</p>
+    </div>
+    <div class="cmd">
+      <code>/clear</code>
+      <p>مسح تاريخ المحادثة</p>
+    </div>
+    <div class="cmd">
+      <code>/help</code>
+      <p>عرض قائمة الأوامر كاملة</p>
+    </div>
+  </div>
+</div>
+
+<script>
+async function refresh() {
+  try {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    const { status, phone, stats } = data;
+
+    // Status badge
+    const badge = document.getElementById('statusBadge');
+    const phoneInfo = document.getElementById('phoneInfo');
+    if (status === 'ready') {
+      badge.className = 'status-badge status-ready';
+      badge.innerHTML = '<span class="dot dot-green"></span> البوت شغال ✅';
+      phoneInfo.textContent = phone ? `📱 الرقم المتصل: +${phone}` : '';
+    } else if (status === 'waiting_qr') {
+      badge.className = 'status-badge status-waiting';
+      badge.innerHTML = '<span class="dot dot-yellow"></span> في انتظار مسح QR';
+      phoneInfo.textContent = 'امسح الكود من الطرفية (Terminal)';
+    } else if (status === 'disconnected') {
+      badge.className = 'status-badge status-disconnected';
+      badge.innerHTML = '<span class="dot dot-red"></span> منقطع ❌';
+      phoneInfo.textContent = '';
+    } else {
+      badge.className = 'status-badge status-starting';
+      badge.innerHTML = '<span class="dot dot-gray"></span> جاري التشغيل...';
+      phoneInfo.textContent = '';
+    }
+
+    // QR Code
+    const qrSection = document.getElementById('qrSection');
+    const qrImage = document.getElementById('qrImage');
+    if (data.qr && status === 'waiting_qr') {
+      qrSection.style.display = 'block';
+      if (!window._lastQR || window._lastQR !== data.qr) {
+        window._lastQR = data.qr;
+        qrImage.innerHTML = '';
+        new QRCode(qrImage, { text: data.qr, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.L });
+      }
+    } else {
+      qrSection.style.display = 'none';
+      window._lastQR = null;
+    }
+
+    // Stats
+    if (stats) {
+      document.getElementById('totalMessages').textContent = stats.totalMessages || 0;
+      document.getElementById('totalUsers').textContent = stats.totalUsers || 0;
+      document.getElementById('activeChats').textContent = stats.activeChats || 0;
+      document.getElementById('uptime').textContent = stats.uptime || 0;
+    }
+  } catch (e) {}
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>
